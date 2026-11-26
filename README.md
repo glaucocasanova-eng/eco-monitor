@@ -78,4 +78,5 @@ Os documentos finais do projeto estão disponíveis na pasta `Documentacao/`:
 * **Documentação Técnica (`Documentacao_Tecnica.pdf`):** Lista de materiais, tabelas de pinagem, diagramas elétricos, protocolo JSON e infraestrutura em nuvem.
 
 ## Autor
-Glauco Roberto Casanova
+Autor: Glauco Roberto Casanova
+Projeto desenvolvido como trabalho de conclusão da Pós-Graduação (Especialização) em Internet das Coisas (IoT) — IFSP Câmpus Catanduva.
