@@ -77,6 +77,7 @@ Os documentos finais do projeto estão disponíveis na pasta `Documentacao/`:
 * **Relatório Técnico (`Relatorio_Tecnico.pdf`):** Contexto, requisitos, metodologia de testes, resultados validados, limitações e trabalhos futuros.
 * **Documentação Técnica (`Documentacao_Tecnica.pdf`):** Lista de materiais, tabelas de pinagem, diagramas elétricos, protocolo JSON e infraestrutura em nuvem.
 
-## Autor
-Autor: Glauco Roberto Casanova
-Projeto desenvolvido como trabalho de conclusão da Pós-Graduação (Especialização) em Internet das Coisas (IoT) — IFSP Câmpus Catanduva.
+## Autor e Contexto Acadêmico
+
+**Autor:** Glauco Roberto Casanova  
+Projeto desenvolvido para conclusão da Pós-Graduação (Especialização) em Internet das Coisas (IoT) no **Instituto Federal de São Paulo (IFSP) — Câmpus Catanduva**.
