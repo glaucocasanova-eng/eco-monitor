@@ -1,0 +1,218 @@
+[
+    {
+        "id": "tab_eco_monitor",
+        "type": "tab",
+        "label": "Eco-Monitor",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "mqtt_in_eco",
+        "type": "mqtt in",
+        "z": "tab_eco_monitor",
+        "name": "Recebe ESP32",
+        "topic": "eco/+/medicao",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "979e49eb75940085",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 200,
+        "wires": [
+            [
+                "func_trata_dados"
+            ]
+        ]
+    },
+    {
+        "id": "func_trata_dados",
+        "type": "function",
+        "z": "tab_eco_monitor",
+        "name": "Trata Dados p/ Firebase",
+        "func": "const data = msg.payload;\n\n// 1. Extrai o ID do dispositivo\nvar deviceId = data.device_id; \nif (!deviceId && msg.topic) {\n    var partes = msg.topic.split(\"/\");\n    deviceId = partes[1]; \n}\n\n// 2. Pega a tensão configurada globalmente\nvar tensaoRede = global.get('tensao_rede') || 220;\n\n// 3. Pega os valores corretos\nvar corrente = parseFloat(data.corrente_a) || 0;\nvar temperatura = parseFloat(data.temperatura_c) || 0;\n\n// 4. Calcula a potência real\nvar potencia = corrente * tensaoRede;\n\n// 5. Monta o payload para o Firebase com o TIMESTAMP CORRETO\nmsg.firebasePath = \"/dispositivos/\" + deviceId + \"/medicao_atual\";\n\nmsg.payload = {\n    ultima_atualizacao: new Date().toISOString(),\n    timestamp: Date.now(), // <--- AQUI ESTÁ A CORREÇÃO! Usa o horário do servidor (AWS)\n    potencia_w: potencia,\n    corrente_a: corrente,\n    tensao_v: tensaoRede,\n    temperatura_c: temperatura,\n    status: \"OK\"\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 200,
+        "wires": [
+            [
+                "firebase_out_eco"
+            ]
+        ]
+    },
+    {
+        "id": "firebase_out_eco",
+        "type": "firebase-out",
+        "z": "tab_eco_monitor",
+        "name": "Salvar Dispositivo",
+        "database": "9b66415aca425e91",
+        "path": "firebasePath",
+        "pathType": "msg",
+        "priority": "1",
+        "queryType": "set",
+        "x": 690,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "2b8f6f8cc675df50",
+        "type": "mqtt out",
+        "z": "tab_eco_monitor",
+        "name": "",
+        "topic": "eco/esp32_01/medicao",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "979e49eb75940085",
+        "x": 550,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "e47c05aa76bd9107",
+        "type": "function",
+        "z": "tab_eco_monitor",
+        "name": "Simular_dados_reais",
+        "func": "// 1. Lista de dispositivos que você quer simular.\n// Sempre que quiser adicionar um novo dispositivo, basta colocar o ID dele nesta lista.\nconst dispositivos = [\n    \"esp32_01\",         // Geladeira (já configurado)\n    \"Monitoramento_1\",  // Ar-Condicionado Sala\n    \"Monitoramento_2\",  // Ar-Condicionado Quarto\n    // \"esp32_04\"       // Exemplo: para adicionar um 4º dispositivo no futuro, basta descomentar esta linha\n];\n\n// 2. Sorteia um dispositivo aleatório da lista para simular a leitura\nconst dispositivoSorteado = dispositivos[Math.floor(Math.random() * dispositivos.length)];\n\n// 3. Gera os valores aleatórios\nvar pot = (Math.random() * 500 + 100);\nvar ten = (Math.random() * 20 + 110);\nvar cor = pot / ten;\n\n// 4. Monta o JSON com o ID sorteado\nmsg.payload = {\n    device_id: dispositivoSorteado,\n    timestamp: Date.now(),\n    potencia_w: parseFloat(pot.toFixed(2)),\n    tensao_v: parseFloat(ten.toFixed(2)),\n    corrente_a: parseFloat(cor.toFixed(2)),\n    temperatura_c: parseFloat((Math.random() * 10 + 20).toFixed(1)),\n    status: \"OK\"\n};\n\n// 5. Define o tópico MQTT dinamicamente com o ID sorteado\nmsg.topic = \"eco/\" + dispositivoSorteado + \"/medicao\";\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 80,
+        "wires": [
+            [
+                "2b8f6f8cc675df50"
+            ]
+        ]
+    },
+    {
+        "id": "e421b320de2e556b",
+        "type": "inject",
+        "z": "tab_eco_monitor",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "5",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "timestamp",
+        "payloadType": "str",
+        "x": 90,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "1e60a7df3bbace9b",
+        "type": "function",
+        "z": "tab_eco_monitor",
+        "name": "Salvar Tensão Global",
+        "func": "// O valor da tensão chega no msg.payload\nvar tensao = msg.payload;\n\n// Salva em uma variável global do Node-RED\nglobal.set('tensao_rede', tensao);\n\n// Log para debug (opcional, mas ajuda a ver se funcionou)\nnode.log(\"Tensão atualizada para: \" + tensao + \"V\");\n\n// Retorna null para a mensagem não continuar no fluxo\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7c3fa38da1ffe119",
+        "type": "firebase-in",
+        "z": "tab_eco_monitor",
+        "name": "Ler Tensão",
+        "constraints": {},
+        "database": "9b66415aca425e91",
+        "inputs": 0,
+        "listenerType": "value",
+        "outputType": "auto",
+        "passThrough": false,
+        "path": "configuracoes/tensao_rede",
+        "pathType": "str",
+        "useConstraints": false,
+        "x": 120,
+        "y": 280,
+        "wires": [
+            [
+                "1e60a7df3bbace9b"
+            ]
+        ]
+    },
+    {
+        "id": "979e49eb75940085",
+        "type": "mqtt-broker",
+        "name": "Broker AWS Local",
+        "broker": "localhost",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "9b66415aca425e91",
+        "type": "firebase-config",
+        "name": "Eco-Monitor Admin",
+        "authType": "privateKey",
+        "claims": {},
+        "createUser": false,
+        "status": {
+            "firestore": false,
+            "storage": false
+        },
+        "useClaims": false
+    },
+    {
+        "id": "65f19a1738d71c8c",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@gogovega/node-red-contrib-firebase-realtime-database": "0.9.0",
+            "@gogovega/firebase-config-node": "0.4.0"
+        }
+    }
+]

@@ -1,0 +1,21 @@
+﻿# Segredos, chaves, certificados e senhas
+*.pem
+*.crt
+*.key
+*firebase-adminsdk*.json
+*senha*.txt
+config.h
+
+# Arquivos pesados, temporarios e rascunhos
+*.zip
+projeto_base64.txt
+*.bak
+*.tmp
+~$*
+.DS_Store
+Thumbs.db
+
+# Dependencias locais
+node_modules/
+.venv/
+__pycache__/

@@ -1,0 +1,145 @@
+
+
+/* Bloco para definir a cor de fundo padrão e a fonte base para toda a página */
+body {
+    background-color: #f4f6f8;
+    color: #212529;
+    font-family: Arial, sans-serif;
+}
+
+/* Bloco para padronizar o tamanho e o alinhamento das imagens de ícones */
+.icone {
+    width: 28px;
+    height: 28px;
+    object-fit: contain; /* Mantém as proporções da imagem sem distorcer */
+    vertical-align: middle; /* Alinha o ícone com a linha de texto */
+    margin-right: 6px;
+}
+
+/* Criando Hero para ter um cabeçalho destacado */
+
+/* Cria um gradiente de fundo transicionando do verde para o azul */
+.hero {
+    background: linear-gradient(135deg, #198754, #0d6efd);
+    color: white;
+    padding: 40px 0;
+}
+
+.hero h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.hero p {
+    margin-bottom: 0;
+    font-size: 1.1rem;
+}
+
+/* Bloco para remover as bordas duras e arredonda os cantos dos cartões */
+.card {
+    border: none;
+    border-radius: 15px;
+}
+
+/* Bloco para adicionar transição suave para efeitos ao passar o mouse */
+.indicador-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Bloco para efeito 'Hover': Eleva o cartão e projeta uma sombra mais pronunciada */
+.indicador-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12) !important;
+}
+
+.indicador-card .card-title {
+    font-weight: 600;
+}
+
+.indicador-card h2 {
+    font-weight: 700;
+    margin: 15px 0;
+}
+
+/* Bloco para definir a área limite onde as barras sobem e descem */
+.grafico {
+    height: 250px;
+    display: flex; /* Utiliza Flexbox para alinhar as barras lado a lado */
+    align-items: flex-end; /* Garante que as barras cresçam de baixo para cima */
+    justify-content: space-around;
+    gap: 15px;
+    padding: 20px;
+    border-bottom: 2px solid #dee2e6;
+}
+
+/* Bloco para estilização individual de cada coluna do gráfico */
+.barra {
+    width: 50px;
+    min-height: 30px;
+    background: linear-gradient(to top, #198754, #0d6efd); /* Gradiente vertical */
+    border-radius: 8px 8px 0 0; /* Arredonda apenas o topo das barras */
+    position: relative;
+    transition: height 0.5s ease; /* Transição suave quando a altura mudar via JS */
+}
+
+/* Bloco para posição dos rótulos de hora abaixo de cada barra */
+.barra span {
+    position: absolute;
+    bottom: -25px;
+    left: 50%;
+    transform: translateX(-50%); /* Centraliza o texto exato abaixo da coluna */
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.table {
+    vertical-align: middle; /* Centraliza o conteúdo das células verticalmente */
+}
+
+/* Bloco para configurar a responsavidade da página */
+
+@media (max-width: 768px) {
+    .hero {
+        padding: 30px 0;
+    }
+
+    .hero h1 {
+        font-size: 2rem;
+    }
+
+    /* Reduz a altura e a largura das barras no celular para caber na tela */
+    .grafico {
+        height: 200px;
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .barra {
+        width: 35px;
+    }
+}
+/* Gradiente Comercial para os Cards */
+.bg-dark-card {
+    background-color: #1e242b !important;
+    color: #f8f9fa !important;
+}
+
+.border-subtle-dark {
+    border-color: #2c323b !important;
+}
+
+/* Indicadores Financeiros */
+.text-gold {
+    color: #ffc107 !important;
+}
+
+.text-eco {
+    color: #20c997 !important;
+}
+
+/* Ajustes nos badges e ícones dinâmicos */
+.badge-status {
+    font-size: 0.8rem;
+    padding: 0.4em 0.8em;
+}
