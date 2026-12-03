@@ -13,7 +13,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- CSS Customizado -->
     <link rel="stylesheet" href="CSS/style.css">
-    
 </head>
 
 <body>
@@ -85,13 +84,13 @@
                     </div>
                 </div>
 
-                <!-- Projeção Mensal Estimada -->
+                <!-- Gasto Acumulado no Mês -->
                 <div class="col-12 col-md-6 col-lg-3">
                     <div class="card indicador-card shadow-sm h-100">
                         <div class="card-body text-center">
-                            <h5 class="card-title text-muted">Projeção Mensal</h5>
+                            <h5 class="card-title text-muted">Gasto no Mês</h5>
                             <h2 id="totalGasto" class="text-success">R$ 0,00</h2>
-                            <p class="text-muted mb-0">Estimativa acumulada</p>
+                            <p class="text-muted mb-0">Acumulado pelo tempo de uso</p>
                         </div>
                     </div>
                 </div>
@@ -107,17 +106,17 @@
                     </div>
                 </div>
 
-                <!-- Tarifa Base Configurável -->
+                <!-- Tarifa Base e Tensão Configuráveis -->
                 <div class="col-12 col-md-6 col-lg-3">
                     <div class="card indicador-card shadow-sm h-100">
                         <div class="card-body text-center position-relative">
                             <button class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2 border-0" 
-                                    data-bs-toggle="modal" data-bs-target="#modalTarifa" title="Editar Tarifa">
+                                    data-bs-toggle="modal" data-bs-target="#modalTarifa" title="Editar Tarifa e Voltagem">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
-                            <h5 class="card-title text-muted">Tarifa Base</h5>
+                            <h5 class="card-title text-muted">Tarifa &amp; Rede</h5>
                             <h2 id="exibicaoTarifa" class="text-warning">R$ 0,85 <small class="fs-6 text-muted">/kWh</small></h2>
-                            <p class="text-muted mb-0">Clique para alterar a tarifa</p>
+                            <p class="text-muted mb-0">Tomada: <strong id="exibicaoTensao" class="text-dark">220 V</strong> · Clique para editar</p>
                         </div>
                     </div>
                 </div>
@@ -194,12 +193,12 @@
         </div>
     </div>
 
-    <!-- MODAL PARA EDITAR TARIFA BASE -->
+    <!-- MODAL PARA EDITAR TARIFA BASE E VOLTAGEM -->
     <div class="modal fade" id="modalTarifa" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-sm">
             <div class="modal-content">
                 <div class="modal-header bg-dark text-white">
-                    <h5 class="modal-title"><i class="fa-solid fa-coins me-2"></i>Alterar Tarifa</h5>
+                    <h5 class="modal-title"><i class="fa-solid fa-bolt me-2"></i>Tarifa e Voltagem</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
                 </div>
                 <div class="modal-body">
@@ -208,7 +207,14 @@
                             <label class="form-label fw-bold">Valor por kWh (R$)</label>
                             <input type="number" step="0.01" min="0" class="form-control" id="inputTarifa" value="0.85" required>
                         </div>
-                        <button type="submit" class="btn btn-primary w-100">Salvar Tarifa</button>
+                        <div class="mb-3">
+                            <label for="selectTensao" class="form-label fw-bold">Voltagem da Tomada (V)</label>
+                            <select id="selectTensao" class="form-select" required>
+                                <option value="127">127 V</option>
+                                <option value="220" selected>220 V</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Salvar Configurações</button>
                     </form>
                 </div>
             </div>
