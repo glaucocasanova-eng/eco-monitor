@@ -16,7 +16,7 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const auth = getAuth(app);
 
-const TEMPO_LIMITE_ONLINE_MS = 15000; // 15s (3 ciclos de 5s)
+const TEMPO_LIMITE_ONLINE_MS = 15000;
 
 function formatarNumeroPtBr(valor, casas = 1) {
     const num = Number(valor);
@@ -105,6 +105,7 @@ onAuthStateChanged(auth, (user) => {
 
             const nomeSeguro = escaparHtml(item.nome || id);
             const idSeguro = escaparHtml(id);
+            const consumoKwh = Number(medicao.consumo_kwh) || 0;
 
             const cardHTML = `
                 <div class="col-12 col-md-6 col-lg-4">
@@ -118,6 +119,7 @@ onAuthStateChanged(auth, (user) => {
                             <hr>
                             <p><strong>Status:</strong> <span class="badge ${badgeClass}">${escaparHtml(statusTexto)}</span></p>
                             <p><strong>Potência:</strong> ${formatarNumeroPtBr(medicao.potencia_w, 1)} W</p>
+                            <p><strong>Consumo acumulado:</strong> ${formatarNumeroPtBr(consumoKwh, 4)} kWh</p>
                             <p><strong>Temperatura:</strong> ${formatarNumeroPtBr(medicao.temperatura_c, 1)} °C</p>
 
                             <button class="btn btn-outline-danger btn-sm btn-excluir" data-id="${idSeguro}">
