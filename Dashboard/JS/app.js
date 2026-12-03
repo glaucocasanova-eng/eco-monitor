@@ -2,7 +2,6 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getDatabase, ref, onValue, set, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
-// Credenciais do Firebase
 const firebaseConfig = {
   apiKey: "AIzaSyCVFzdyainkVX2xDB20YNNvqNg85o9lifk",
   authDomain: "eco-monitor-bc45b.firebaseapp.com",
@@ -17,20 +16,106 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const auth = getAuth(app);
 
-// 1. Controle de Autenticação em Tempo Real
+const LIMIAR_LIGADO_W = 1;
+const MAX_INTERVALO_SEGUNDOS = 60;
+
+function escaparHtml(texto) {
+    return String(texto ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sanitizarClasseIcone(tipo) {
+    const permitidos = new Set(['fa-snowflake', 'fa-refrigerator', 'fa-tv', 'fa-plug']);
+    return permitidos.has(tipo) ? tipo : 'fa-plug';
+}
+
+function formatarMoedaPtBr(valor) {
+    const num = Number(valor);
+    return `R$ ${(Number.isFinite(num) ? num : 0).toFixed(2).replace('.', ',')}`;
+}
+
+function formatarDuracao(segundos) {
+    const totalSeg = Math.max(0, Math.round(Number(segundos) || 0));
+    const horas = Math.floor(totalSeg / 3600);
+    const minutos = Math.floor((totalSeg % 3600) / 60);
+    if (horas > 0) {
+        return `${horas}h ${String(minutos).padStart(2, '0')}min`;
+    }
+    return `${minutos} min`;
+}
+
+function calcularMetricasMesDoDispositivo(item, agoraMs) {
+    const dataAtual = new Date(agoraMs);
+    const mesAtual = dataAtual.getMonth();
+    const anoAtual = dataAtual.getFullYear();
+
+    const historicoObj = item && item.historico && typeof item.historico === "object"
+        ? item.historico
+        : null;
+
+    if (!historicoObj) {
+        const medicao = (item && item.medicao_atual) || {};
+        return {
+            consumoMesKwh: Number(medicao.consumo_kwh) || 0,
+            segundosLigadoMes: 0
+        };
+    }
+
+    const entradas = Object.values(historicoObj)
+        .filter(Boolean)
+        .map((reg) => ({
+            ts: Number(reg.timestamp) || 0,
+            potenciaW: Number(reg.potencia_w) || 0,
+            incrementoKwh: Number(reg.incremento_kwh)
+        }))
+        .filter((reg) => reg.ts > 0)
+        .sort((a, b) => a.ts - b.ts);
+
+    let consumoMesKwh = 0;
+    let segundosLigadoMes = 0;
+
+    for (let i = 0; i < entradas.length; i++) {
+        const atual = entradas[i];
+        const anterior = i > 0 ? entradas[i - 1] : null;
+
+        let deltaSeg = 0;
+        if (anterior && atual.ts > anterior.ts) {
+            deltaSeg = Math.min((atual.ts - anterior.ts) / 1000, MAX_INTERVALO_SEGUNDOS);
+        }
+
+        let incKwh = Number.isFinite(atual.incrementoKwh) ? atual.incrementoKwh : null;
+        if (incKwh === null) {
+            const potMediaKw = (((anterior ? anterior.potenciaW : atual.potenciaW) + atual.potenciaW) / 2) / 1000;
+            incKwh = potMediaKw * (deltaSeg / 3600);
+        }
+
+        const dt = new Date(atual.ts);
+        if (dt.getMonth() === mesAtual && dt.getFullYear() === anoAtual) {
+            consumoMesKwh += Math.max(0, incKwh);
+            if (atual.potenciaW > LIMIAR_LIGADO_W && deltaSeg > 0) {
+                segundosLigadoMes += deltaSeg;
+            }
+        }
+    }
+
+    return { consumoMesKwh, segundosLigadoMes };
+}
+
 onAuthStateChanged(auth, (user) => {
     if (user) {
-        // Usuário autenticado -> Inicia o carregamento dos dados do Firebase
         iniciarApp();
     } else {
-        // Usuário não autenticado -> Redireciona para a página de login
         window.location.href = "login.html";
     }
 });
 
-// Configurar o botão de Sair/Logout na Navbar
 const btnSair = document.getElementById('btnSair');
-if (btnSair) {
+if (btnSair && !btnSair.dataset.bound) {
+    btnSair.dataset.bound = "true";
     btnSair.addEventListener('click', () => {
         signOut(auth).then(() => {
             window.location.href = "login.html";
@@ -40,64 +125,59 @@ if (btnSair) {
 
 function iniciarApp() {
     let tarifaKwh = 0.85;
+    let tensaoRede = 220;
+    let ultimoSnapshotDispositivos = null;
 
     const dispositivosRef = ref(db, 'dispositivos');
     const tarifaRef = ref(db, 'configuracoes/tarifa_kwh');
+    const tensaoRef = ref(db, 'configuracoes/tensao_rede');
 
-    // Escutar alterações na Tarifa em Tempo Real
-    onValue(tarifaRef, (snapshot) => {
-        const val = snapshot.val();
-        if (val !== null && val !== undefined) {
-            tarifaKwh = parseFloat(val);
-        }
-        const exibicao = document.getElementById('exibicaoTarifa');
-        if (exibicao) {
-            exibicao.innerHTML = `R$ ${tarifaKwh.toFixed(2).replace('.', ',')} <small class="fs-6 text-muted">/kWh</small>`;
-        }
-        const inputTarifa = document.getElementById('inputTarifa');
-        if (inputTarifa) {
-            inputTarifa.value = tarifaKwh;
-        }
-    });
-
-    // Escutar alterações nos Dispositivos em Tempo Real
-    onValue(dispositivosRef, (snapshot) => {
-        const dados = snapshot.val();
+    function renderizarDashboard(dados) {
         const container = document.getElementById('containerDispositivos');
+        if (!container) return;
+
         container.innerHTML = '';
 
         if (!dados) {
             container.innerHTML = `<div class="col-12 text-center text-muted py-5">Nenhum equipamento cadastrado ainda.</div>`;
+            document.getElementById('totalPotencia').innerText = "0,0 W";
+            document.getElementById('totalGasto').innerText = formatarMoedaPtBr(0);
+            document.getElementById('totalAparelhos').innerText = "0";
             return;
         }
 
+        const agoraMs = Date.now();
         let acumuladorPotencia = 0;
-        let acumuladorGastoMes = 0;
+        let acumuladorGastoMesReal = 0;
         let contadorAparelhos = 0;
 
         Object.keys(dados).forEach((key) => {
-            const item = dados[key];
+            const item = dados[key] || {};
             const medicao = item.medicao_atual || {};
 
-            const potencia = medicao.potencia_w || 0;
-            const tensao = medicao.tensao_v || 0;
-            const corrente = medicao.corrente_a || 0;
-            const temp = medicao.temperatura_c || 0;
+            const potencia = Number(medicao.potencia_w) || 0;
+            const tensao = Number(medicao.tensao_v) || tensaoRede;
+            const corrente = Number(medicao.corrente_a) || 0;
+            const temp = Number(medicao.temperatura_c) || 0;
             const status = medicao.status || "OK";
 
             const custoHora = (potencia / 1000) * tarifaKwh;
+            const { consumoMesKwh, segundosLigadoMes } = calcularMetricasMesDoDispositivo(item, agoraMs);
+            const gastoMesReal = consumoMesKwh * tarifaKwh;
             const projecaoMes = custoHora * 24 * 30;
 
             acumuladorPotencia += potencia;
-            acumuladorGastoMes += projecaoMes;
+            acumuladorGastoMesReal += gastoMesReal;
             contadorAparelhos++;
 
-            const statusBadge = status === 'ALERTA_TEMP' 
-                ? '<span class="badge bg-danger">Alerta Temp</span>' 
+            const statusBadge = status === 'ALERTA_TEMP'
+                ? '<span class="badge bg-danger">Alerta Temp</span>'
                 : '<span class="badge bg-success">Online</span>';
 
-            const iconeClass = item.tipo || 'fa-plug';
+            const iconeClass = sanitizarClasseIcone(item.tipo);
             const nomeExibicao = item.nome || key;
+            const nomeSeguro = escaparHtml(nomeExibicao);
+            const idSeguro = escaparHtml(key);
 
             const cardHTML = `
                 <div class="col-12 col-md-6 col-lg-4">
@@ -105,9 +185,9 @@ function iniciarApp() {
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <h5 class="card-title m-0 fw-bold">
-                                    <i class="fa-solid ${iconeClass} me-2 text-primary"></i>${nomeExibicao}
+                                    <i class="fa-solid ${iconeClass} me-2 text-primary"></i>${nomeSeguro}
                                     <button class="btn btn-sm text-secondary border-0 p-0 ms-1 btn-editar-device" 
-                                            data-id="${key}" data-nome="${nomeExibicao}">
+                                            data-id="${idSeguro}" data-nome="${nomeSeguro}">
                                         <i class="fa-solid fa-pen ms-1"></i>
                                     </button>
                                 </h5>
@@ -121,7 +201,7 @@ function iniciarApp() {
                                 </div>
                                 <div class="col-6">
                                     <span class="small text-muted">Custo / Hora</span>
-                                    <h4 class="fw-bold text-success m-0">R$ ${custoHora.toFixed(2).replace('.', ',')}</h4>
+                                    <h4 class="fw-bold text-success m-0">${formatarMoedaPtBr(custoHora)}</h4>
                                 </div>
                             </div>
                             <div class="d-flex justify-content-between small text-muted mb-1">
@@ -132,9 +212,17 @@ function iniciarApp() {
                                 <span>Temperatura:</span>
                                 <strong class="text-dark">${temp.toFixed(1)} °C</strong>
                             </div>
+                            <div class="d-flex justify-content-between small text-muted mb-1">
+                                <span>Tempo ligado no mês:</span>
+                                <strong class="text-dark">${formatarDuracao(segundosLigadoMes)}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted mb-1">
+                                <span>Gasto acumulado no mês:</span>
+                                <strong class="text-primary fw-bold">${formatarMoedaPtBr(gastoMesReal)} (${consumoMesKwh.toFixed(4).replace('.', ',')} kWh)</strong>
+                            </div>
                             <div class="d-flex justify-content-between small text-muted">
                                 <span>Projeção Mensal:</span>
-                                <strong class="text-success fw-bold">R$ ${projecaoMes.toFixed(2).replace('.', ',')}</strong>
+                                <strong class="text-success fw-bold">${formatarMoedaPtBr(projecaoMes)}</strong>
                             </div>
                         </div>
                     </div>
@@ -143,35 +231,83 @@ function iniciarApp() {
             container.innerHTML += cardHTML;
         });
 
-        // Atualiza KPIs do topo
         document.getElementById('totalPotencia').innerText = `${acumuladorPotencia.toFixed(1).replace('.', ',')} W`;
-        document.getElementById('totalGasto').innerText = `R$ ${acumuladorGastoMes.toFixed(2).replace('.', ',')}`;
+        document.getElementById('totalGasto').innerText = formatarMoedaPtBr(acumuladorGastoMesReal);
         document.getElementById('totalAparelhos').innerText = contadorAparelhos;
         document.getElementById('ultimaAtualizacao').innerText = new Date().toLocaleTimeString('pt-BR');
+    }
+
+    onValue(tarifaRef, (snapshot) => {
+        const val = snapshot.val();
+        if (val !== null && val !== undefined) {
+            const parsed = parseFloat(val);
+            if (Number.isFinite(parsed) && parsed >= 0) {
+                tarifaKwh = parsed;
+            }
+        }
+        const exibicao = document.getElementById('exibicaoTarifa');
+        if (exibicao) {
+            exibicao.innerHTML = `R$ ${tarifaKwh.toFixed(2).replace('.', ',')} <small class="fs-6 text-muted">/kWh</small>`;
+        }
+        const inputTarifa = document.getElementById('inputTarifa');
+        if (inputTarifa) {
+            inputTarifa.value = tarifaKwh;
+        }
+        if (ultimoSnapshotDispositivos) {
+            renderizarDashboard(ultimoSnapshotDispositivos);
+        }
     });
 
-    // Salvar nova Tarifa no Firebase
+    onValue(tensaoRef, (snapshot) => {
+        const val = Number(snapshot.val());
+        if (val === 127 || val === 220) {
+            tensaoRede = val;
+        }
+        const exibicaoTensao = document.getElementById('exibicaoTensao');
+        if (exibicaoTensao) {
+            exibicaoTensao.textContent = `${tensaoRede} V`;
+        }
+        const selectTensao = document.getElementById('selectTensao');
+        if (selectTensao) {
+            selectTensao.value = String(tensaoRede);
+        }
+        if (ultimoSnapshotDispositivos) {
+            renderizarDashboard(ultimoSnapshotDispositivos);
+        }
+    });
+
+    onValue(dispositivosRef, (snapshot) => {
+        ultimoSnapshotDispositivos = snapshot.val();
+        renderizarDashboard(ultimoSnapshotDispositivos);
+    });
+
     const formTarifa = document.getElementById('formTarifa');
-    if (formTarifa) {
+    if (formTarifa && !formTarifa.dataset.bound) {
+        formTarifa.dataset.bound = "true";
         formTarifa.addEventListener('submit', (e) => {
             e.preventDefault();
             const novaTarifa = parseFloat(document.getElementById('inputTarifa').value);
+            const selectTensao = document.getElementById('selectTensao');
+            const novaTensao = selectTensao && Number(selectTensao.value) === 127 ? 127 : 220;
 
             if (isNaN(novaTarifa) || novaTarifa < 0) return;
 
-            set(tarifaRef, novaTarifa).then(() => {
+            Promise.all([
+                set(tarifaRef, novaTarifa),
+                set(tensaoRef, novaTensao)
+            ]).then(() => {
                 const modalElement = document.getElementById('modalTarifa');
                 const modal = bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement);
                 modal.hide();
             }).catch((err) => {
-                alert("Erro ao salvar tarifa: " + err.message);
+                alert("Erro ao salvar configurações: " + err.message);
             });
         });
     }
 
-    // Salvar Novo Dispositivo no Firebase
     const formNovo = document.getElementById('formNovoDispositivo');
-    if (formNovo) {
+    if (formNovo && !formNovo.dataset.bound) {
+        formNovo.dataset.bound = "true";
         formNovo.addEventListener('submit', (e) => {
             e.preventDefault();
 
@@ -186,9 +322,10 @@ function iniciarApp() {
                 tipo: tipo,
                 medicao_atual: {
                     potencia_w: 0,
-                    tensao_v: 0,
+                    tensao_v: tensaoRede,
                     corrente_a: 0,
                     temperatura_c: 0,
+                    consumo_kwh: 0,
                     status: "AGUARDANDO_DADOS",
                     timestamp: Date.now()
                 }
@@ -203,9 +340,9 @@ function iniciarApp() {
         });
     }
 
-    // Abrir Modal de Edição de Dispositivo
     const containerDispositivos = document.getElementById('containerDispositivos');
-    if (containerDispositivos) {
+    if (containerDispositivos && !containerDispositivos.dataset.boundEdit) {
+        containerDispositivos.dataset.boundEdit = "true";
         containerDispositivos.addEventListener('click', (e) => {
             const btn = e.target.closest('.btn-editar-device');
             if (btn) {
@@ -222,9 +359,9 @@ function iniciarApp() {
         });
     }
 
-    // Salvar Alterações do Dispositivo no Firebase
     const formEditar = document.getElementById('formEditarDispositivo');
-    if (formEditar) {
+    if (formEditar && !formEditar.dataset.bound) {
+        formEditar.dataset.bound = "true";
         formEditar.addEventListener('submit', (e) => {
             e.preventDefault();
 
