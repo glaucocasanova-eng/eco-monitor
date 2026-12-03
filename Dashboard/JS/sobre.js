@@ -20,9 +20,9 @@ onAuthStateChanged(auth, (user) => {
         return;
     }
 
-    // Ação do Botão Sair
     const btnSair = document.getElementById("btnSair");
-    if (btnSair) {
+    if (btnSair && !btnSair.dataset.bound) {
+        btnSair.dataset.bound = "true";
         btnSair.addEventListener("click", () => {
             signOut(auth).then(() => {
                 window.location.href = "../index.html";
