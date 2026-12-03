@@ -18,6 +18,7 @@ const auth = getAuth(app);
 
 const LIMIAR_LIGADO_W = 1;
 const MAX_INTERVALO_SEGUNDOS = 60;
+const TEMPO_LIMITE_ONLINE_MS = 15000;
 
 function escaparHtml(texto) {
     return String(texto ?? '')
@@ -155,24 +156,36 @@ function iniciarApp() {
             const item = dados[key] || {};
             const medicao = item.medicao_atual || {};
 
-            const potencia = Number(medicao.potencia_w) || 0;
             const tensao = Number(medicao.tensao_v) || tensaoRede;
-            const corrente = Number(medicao.corrente_a) || 0;
             const temp = Number(medicao.temperatura_c) || 0;
             const status = medicao.status || "OK";
 
-            const custoHora = (potencia / 1000) * tarifaKwh;
+            const ts = Number(medicao.timestamp);
+            const atualizacaoRecente = Number.isFinite(ts) && ts > 0 && (agoraMs - ts) <= TEMPO_LIMITE_ONLINE_MS;
+
+            let statusBadge = '<span class="badge bg-secondary">Offline</span>';
+            let estaAtivo = false;
+
+            if (status === "AGUARDANDO_DADOS") {
+                statusBadge = '<span class="badge bg-warning text-dark">Aguardando</span>';
+            } else if (atualizacaoRecente && status !== "OFFLINE") {
+                estaAtivo = true;
+                statusBadge = status === "ALERTA_TEMP"
+                    ? '<span class="badge bg-danger">Alerta Temp</span>'
+                    : '<span class="badge bg-success">Online</span>';
+            }
+
+            const potenciaExibida = estaAtivo ? (Number(medicao.potencia_w) || 0) : 0;
+            const correnteExibida = estaAtivo ? (Number(medicao.corrente_a) || 0) : 0;
+
+            const custoHora = (potenciaExibida / 1000) * tarifaKwh;
             const { consumoMesKwh, segundosLigadoMes } = calcularMetricasMesDoDispositivo(item, agoraMs);
             const gastoMesReal = consumoMesKwh * tarifaKwh;
             const projecaoMes = custoHora * 24 * 30;
 
-            acumuladorPotencia += potencia;
+            acumuladorPotencia += potenciaExibida;
             acumuladorGastoMesReal += gastoMesReal;
             contadorAparelhos++;
-
-            const statusBadge = status === 'ALERTA_TEMP'
-                ? '<span class="badge bg-danger">Alerta Temp</span>'
-                : '<span class="badge bg-success">Online</span>';
 
             const iconeClass = sanitizarClasseIcone(item.tipo);
             const nomeExibicao = item.nome || key;
@@ -197,7 +210,7 @@ function iniciarApp() {
                             <div class="row text-center mb-3">
                                 <div class="col-6 border-end">
                                     <span class="small text-muted">Potência</span>
-                                    <h4 class="fw-bold text-dark m-0">${potencia.toFixed(1).replace('.', ',')} W</h4>
+                                    <h4 class="fw-bold text-dark m-0">${potenciaExibida.toFixed(1).replace('.', ',')} W</h4>
                                 </div>
                                 <div class="col-6">
                                     <span class="small text-muted">Custo / Hora</span>
@@ -206,7 +219,7 @@ function iniciarApp() {
                             </div>
                             <div class="d-flex justify-content-between small text-muted mb-1">
                                 <span>Tensão / Corrente:</span>
-                                <strong class="text-dark">${tensao.toFixed(1)} V | ${corrente.toFixed(2)} A</strong>
+                                <strong class="text-dark">${tensao.toFixed(1)} V | ${correnteExibida.toFixed(2)} A</strong>
                             </div>
                             <div class="d-flex justify-content-between small text-muted mb-1">
                                 <span>Temperatura:</span>
@@ -280,6 +293,14 @@ function iniciarApp() {
         ultimoSnapshotDispositivos = snapshot.val();
         renderizarDashboard(ultimoSnapshotDispositivos);
     });
+
+    if (!window.__ecoMonitorTimerOffline) {
+        window.__ecoMonitorTimerOffline = setInterval(() => {
+            if (ultimoSnapshotDispositivos) {
+                renderizarDashboard(ultimoSnapshotDispositivos);
+            }
+        }, 3000);
+    }
 
     const formTarifa = document.getElementById('formTarifa');
     if (formTarifa && !formTarifa.dataset.bound) {
