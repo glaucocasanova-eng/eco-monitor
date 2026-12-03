@@ -60,7 +60,7 @@ void mostrarStatusInicial(const char* linha1, const char* linha2) {
   display.display();
 }
 
-// Função para desenhar no OLED com layout organizado
+// Função para desenhar no OLED sem exibir potência
 void atualizarDisplay() {
   display.clearDisplay();
   display.setTextWrap(false);
@@ -79,23 +79,22 @@ void atualizarDisplay() {
   // Linha divisória
   display.drawFastHLine(0, 17, SCREEN_WIDTH, SSD1306_WHITE);
 
-  // Bloco principal em tamanho 1 com posições verticais fixas (sem quebras inesperadas)
+  // ID do nó sensor
+  display.setTextSize(1);
   display.setCursor(0, 22);
   display.print("ID: ");
   display.print(dadosRecebidos.id);
 
-  // Potência em destaque (tamanho 2)
+  // Corrente em destaque (tamanho 2)
   display.setTextSize(2);
   display.setCursor(0, 33);
-  display.print(dadosRecebidos.potencia, 0);
-  display.print("W");
+  display.print(dadosRecebidos.corrente, 2);
+  display.print("A");
 
-  // Corrente e Temperatura na base (tamanho 1)
+  // Temperatura na base (tamanho 1)
   display.setTextSize(1);
   display.setCursor(0, 54);
-  display.print("I:");
-  display.print(dadosRecebidos.corrente, 2);
-  display.print("A  T:");
+  display.print("Temp: ");
   display.print(dadosRecebidos.temperatura, 1);
   display.print("C");
 
